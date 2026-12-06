@@ -59,8 +59,7 @@ export function BookingWizard({ services, settings }: { services: Service[]; set
       setSource('line')
       sessionStorage.setItem(SOURCE_KEY, 'line')
     }
-    if (liff.displayName) setName((n) => n || liff.displayName!)
-  }, [liff.inClient, liff.displayName])
+  }, [liff.inClient])
 
   // ---- Categories & totals ----
   const byCategory = useMemo(() => {
@@ -382,14 +381,30 @@ export function BookingWizard({ services, settings }: { services: Service[]; set
               <div className="space-y-4">
                 <h2 className="font-serif text-2xl sm:text-3xl">ข้อมูลติดต่อ</h2>
                 {liff.userId && (
-                  <p className="rounded-xl bg-[#06C755]/10 px-4 py-3 text-xs text-[#06893b]">
-                    เชื่อมต่อกับ LINE แล้ว — เราจะส่งยืนยันการจองทาง LINE
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#06C755]/10 px-4 py-3 text-xs text-[#06893b]">
+                    <span>
+                      เชื่อมต่อกับ LINE แล้ว{liff.displayName ? ` (${liff.displayName})` : ''} — เราจะส่งยืนยันการจองทาง LINE
+                    </span>
+                    {liff.displayName && !name && (
+                      <button
+                        type="button"
+                        onClick={() => setName(liff.displayName!)}
+                        className="rounded-full bg-white/90 px-3 py-1 font-medium text-[#06893b] shadow-sm hover:bg-white"
+                      >
+                        ใช้ชื่อ LINE
+                      </button>
+                    )}
+                  </div>
+                )}
+                {liff.error && (
+                  <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+                    เชื่อมต่อ LINE ไม่สำเร็จ ({liff.error}) — ยังสามารถจองได้ปกติค่ะ
                   </p>
                 )}
                 <div className="card space-y-4 p-5">
                   <div>
                     <label className="label" htmlFor="name">
-                      ชื่อ-นามสกุล หรือชื่อเล่น
+                      ชื่อเล่น (สำหรับเรียกคิวที่ร้าน)
                     </label>
                     <input
                       id="name"
@@ -397,8 +412,8 @@ export function BookingWizard({ services, settings }: { services: Service[]; set
                       className="input"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="ชื่อของคุณ"
-                      autoComplete="name"
+                      placeholder="เช่น คุณเมย์, คุณแอน"
+                      autoComplete="nickname"
                     />
                   </div>
                   <div>
