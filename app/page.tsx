@@ -10,7 +10,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-lg flex-col px-5 pb-10">
-      <BrandHeader />
+      <BrandHeader showNav />
 
       <section className="animate-fade-up mt-6 text-center">
         <p className="text-xs uppercase tracking-[0.3em] text-champagne-dark">Thonglor · Bangkok</p>
@@ -25,9 +25,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
           <br />
           เลือกบริการ เลือกเวลา จองได้ทันที — ชำระเงินที่หน้าร้าน
         </p>
-        <Link href={bookHref} className="btn-primary mt-8 w-full py-4 text-base">
-          จองคิวเลย
-        </Link>
+        <div className="mt-8 flex flex-col gap-3">
+          <Link href={bookHref} className="btn-primary w-full py-4 text-base">
+            จองคิวเลย
+          </Link>
+          <Link href="/about" className="btn-ghost w-full">
+            เกี่ยวกับเรา · ประวัติร้าน
+          </Link>
+        </div>
       </section>
 
       <section className="mt-12 grid gap-3">
