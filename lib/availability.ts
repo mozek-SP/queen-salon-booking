@@ -45,7 +45,28 @@ function peakConcurrency(ranges: Range[], start: number, end: number): number {
 }
 
 export async function getAvailability(dateStr: string, durationMins: number): Promise<AvailabilityResult> {
-  const settings = await getShopSettings()
+  const supabase = createAdminClient()
+  // Fetch settings and the day's bookings in parallel (1 round-trip instead of 2).
+  // Use a generous ±14h window around dateStr UTC so any shop timezone is covered.
+  const windowStart = new Date(`${dateStr}T00:00:00Z`)
+  windowStart.setUTCHours(windowStart.getUTCHours() - 14)
+  const windowEnd = new Date(`${dateStr}T23:59:59Z`)
+  windowEnd.setUTCHours(windowEnd.getUTCHours() + 14)
+
+  const [{ data: settingsData, error: setErr }, { data, error }] = await Promise.all([
+    supabase.from('shop_settings').select('*').eq('id', 1).single(),
+    supabase
+      .from('bookings')
+      .select('start_time,end_time')
+      .neq('booking_status', 'cancelled')
+      .lt('start_time', windowEnd.toISOString())
+      .gt('end_time', windowStart.toISOString()),
+  ])
+
+  if (setErr || !settingsData) throw new Error(`Cannot load shop settings: ${setErr?.message}`)
+  if (error) throw new Error(error.message)
+
+  const settings = settingsData as ShopSettings
   const tz = settings.timezone
   const now = new Date()
   const today = toLocalDateStr(now, tz)
@@ -57,17 +78,6 @@ export async function getAvailability(dateStr: string, durationMins: number): Pr
 
   const openMin = timeToMinutes(settings.open_time)
   const closeMin = timeToMinutes(settings.close_time)
-  const dayStart = zonedToUtc(dateStr, minutesToTime(openMin), tz)
-  const dayEnd = zonedToUtc(dateStr, minutesToTime(closeMin), tz)
-
-  const supabase = createAdminClient()
-  const { data, error } = await supabase
-    .from('bookings')
-    .select('start_time,end_time')
-    .neq('booking_status', 'cancelled')
-    .lt('start_time', dayEnd.toISOString())
-    .gt('end_time', dayStart.toISOString())
-  if (error) throw new Error(error.message)
 
   const ranges: Range[] = (data ?? []).map((b) => ({
     start: new Date(b.start_time).getTime(),

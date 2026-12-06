@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 
@@ -24,8 +25,8 @@ export async function createSupabaseServer() {
   })
 }
 
-/** Returns the signed-in admin user or null. */
-export async function getAdminUser() {
+/** Returns the signed-in admin user or null (deduped per request). */
+export const getAdminUser = cache(async () => {
   const supabase = await createSupabaseServer()
   const {
     data: { user },
@@ -33,4 +34,4 @@ export async function getAdminUser() {
   if (!user) return null
   const { data } = await supabase.from('admin_users').select('user_id').eq('user_id', user.id).maybeSingle()
   return data ? user : null
-}
+})

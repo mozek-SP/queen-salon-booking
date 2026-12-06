@@ -22,9 +22,12 @@ export async function proxy(request: NextRequest) {
     },
   })
 
+  // Fast local session check for routing only; layout.tsx & server actions
+  // still enforce strict server-side auth.getUser() + admin_users verification.
   const {
-    data: { user },
-  } = await supabase.auth.getUser()
+    data: { session },
+  } = await supabase.auth.getSession()
+  const user = session?.user ?? null
 
   const { pathname } = request.nextUrl
   const isLogin = pathname.startsWith('/admin/login')
