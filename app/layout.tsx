@@ -1,5 +1,21 @@
 import type { Metadata, Viewport } from 'next'
+import { Playfair_Display, Prompt } from 'next/font/google'
 import './globals.css'
+
+const prompt = Prompt({
+  subsets: ['thai', 'latin'],
+  weight: ['300', '400', '500', '600'],
+  variable: '--font-prompt',
+  display: 'swap',
+})
+
+const playfair = Playfair_Display({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  style: ['normal', 'italic'],
+  variable: '--font-playfair',
+  display: 'swap',
+})
 
 export const metadata: Metadata = {
   title: 'จองคิว | The Queen Salon and Spa',
@@ -9,22 +25,14 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
+  viewportFit: 'cover',
   themeColor: '#FBF8F3',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="th">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Prompt:wght@300;400;500;600&display=swap"
-        />
-      </head>
-      <body className="min-h-dvh antialiased">{children}</body>
+    <html lang="th" className={`${prompt.variable} ${playfair.variable} overflow-x-hidden`}>
+      <body className="min-h-[100dvh] overflow-x-hidden bg-ivory font-sans text-ink antialiased">{children}</body>
     </html>
   )
 }

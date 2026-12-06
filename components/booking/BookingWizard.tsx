@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import clsx from 'clsx'
-import { ArrowLeft, Check, Clock, Loader2 } from 'lucide-react'
+import { ArrowLeft, Calendar, Check, Clock, Loader2, Sparkles, X } from 'lucide-react'
 import type { Service, ShopSettings, SourceChannel } from '@/lib/types'
 import { SOURCE_LABEL, parseSource } from '@/lib/types'
 import { useLiff } from '@/lib/liff'
@@ -27,6 +27,7 @@ export function BookingWizard({ services, settings }: { services: Service[]; set
   const liff = useLiff()
 
   const [step, setStep] = useState(0)
+  const [activeCategory, setActiveCategory] = useState<string>('ALL')
   const [selected, setSelected] = useState<string[]>([])
   const [date, setDate] = useState<string | null>(null)
   const [slot, setSlot] = useState<Slot | null>(null)
@@ -61,7 +62,7 @@ export function BookingWizard({ services, settings }: { services: Service[]; set
     if (liff.displayName) setName((n) => n || liff.displayName!)
   }, [liff.inClient, liff.displayName])
 
-  // ---- Derived totals ----
+  // ---- Categories & totals ----
   const byCategory = useMemo(() => {
     const map = new Map<string, Service[]>()
     for (const s of services) {
@@ -70,6 +71,11 @@ export function BookingWizard({ services, settings }: { services: Service[]; set
     }
     return Array.from(map.entries())
   }, [services])
+
+  const visibleCategories = useMemo(
+    () => (activeCategory === 'ALL' ? byCategory : byCategory.filter(([cat]) => cat === activeCategory)),
+    [byCategory, activeCategory],
+  )
 
   const selectedServices = useMemo(() => services.filter((s) => selected.includes(s.id)), [services, selected])
   const totalDuration = selectedServices.reduce((a, s) => a + s.duration_mins, 0)
@@ -177,236 +183,389 @@ export function BookingWizard({ services, settings }: { services: Service[]; set
     : ''
 
   return (
-    <div className="pb-40">
-      {/* Stepper */}
-      <div className="sticky top-0 z-20 bg-ivory/95 px-5 pb-3 pt-1 backdrop-blur">
-        <div className="flex items-center gap-2">
-          {step > 0 && (
-            <button onClick={back} className="-ml-1 rounded-full p-1.5 text-ink-soft hover:bg-cream" aria-label="ย้อนกลับ">
-              <ArrowLeft className="h-5 w-5" />
-            </button>
-          )}
-          <div className="flex flex-1 gap-1.5">
-            {STEPS.map((label, i) => (
-              <div key={label} className="flex-1">
-                <div className={clsx('h-1 rounded-full transition-colors', i <= step ? 'bg-champagne' : 'bg-champagne-light/50')} />
-                <p className={clsx('mt-1 text-[11px]', i === step ? 'font-medium text-ink' : 'text-ink-muted')}>{label}</p>
+    <div className="pb-36 lg:pb-12">
+      <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-8">
+        {/* LEFT COLUMN (Mobile full width, Desktop 8 cols) */}
+        <div className="lg:col-span-8">
+          {/* Stepper */}
+          <div className="sticky top-0 z-20 -mx-4 bg-ivory/95 px-4 pb-3 pt-2 backdrop-blur lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:pb-5">
+            <div className="flex items-center gap-2">
+              {step > 0 && (
+                <button
+                  onClick={back}
+                  className="-ml-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-soft transition hover:bg-cream"
+                  aria-label="ย้อนกลับ"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </button>
+              )}
+              <div className="flex flex-1 gap-2">
+                {STEPS.map((label, i) => (
+                  <div key={label} className="flex-1">
+                    <div className={clsx('h-1.5 rounded-full transition-colors', i <= step ? 'bg-champagne' : 'bg-champagne-light/50')} />
+                    <p className={clsx('mt-1.5 text-xs', i === step ? 'font-medium text-ink' : 'text-ink-muted')}>{label}</p>
+                  </div>
+                ))}
               </div>
-            ))}
+            </div>
+            {source !== 'web' && (
+              <p className="mt-1 text-right text-[11px] uppercase tracking-wider text-ink-muted">via {SOURCE_LABEL[source]}</p>
+            )}
           </div>
-        </div>
-        {source !== 'web' && (
-          <p className="mt-1 text-right text-[10px] uppercase tracking-wider text-ink-muted">via {SOURCE_LABEL[source]}</p>
-        )}
-      </div>
 
-      {error && (
-        <div className="animate-fade-up mx-5 mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
-      )}
+          {error && (
+            <div className="animate-fade-up mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+          )}
 
-      <div key={step} className="animate-fade-up px-5">
-        {/* STEP 0 — Services */}
-        {step === 0 && (
-          <div className="space-y-6">
-            <h2 className="font-serif text-2xl">เลือกบริการ</h2>
-            {byCategory.map(([category, items]) => (
-              <section key={category}>
-                <h3 className="mb-2 text-xs font-medium uppercase tracking-[0.2em] text-champagne-dark">{category}</h3>
-                <div className="space-y-2">
-                  {items.map((s) => {
-                    const on = selected.includes(s.id)
-                    return (
+          <div key={step} className="animate-fade-up">
+            {/* STEP 0 — Services */}
+            {step === 0 && (
+              <div className="space-y-5">
+                <div className="flex items-end justify-between">
+                  <h2 className="font-serif text-2xl sm:text-3xl">เลือกบริการ</h2>
+                  <span className="text-xs text-ink-muted">เลือกได้มากกว่า 1 รายการ</span>
+                </div>
+
+                {/* Horizontally scrollable Category Tabs (snap scroll) */}
+                {byCategory.length > 1 && (
+                  <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:px-0">
+                    <button
+                      type="button"
+                      onClick={() => setActiveCategory('ALL')}
+                      className={clsx(
+                        'min-h-[44px] shrink-0 snap-start rounded-full border px-4 text-sm font-medium transition',
+                        activeCategory === 'ALL'
+                          ? 'border-ink bg-ink text-ivory shadow-luxe'
+                          : 'border-champagne-light bg-white text-ink-soft hover:border-champagne',
+                      )}
+                    >
+                      ทั้งหมด ({services.length})
+                    </button>
+                    {byCategory.map(([cat, items]) => (
                       <button
-                        key={s.id}
-                        onClick={() => toggle(s.id)}
+                        type="button"
+                        key={cat}
+                        onClick={() => setActiveCategory(cat)}
                         className={clsx(
-                          'flex w-full items-center gap-3 rounded-2xl border bg-white p-4 text-left transition active:scale-[0.99]',
-                          on ? 'border-champagne shadow-luxe' : 'border-champagne-light/60',
+                          'min-h-[44px] shrink-0 snap-start rounded-full border px-4 text-sm font-medium transition',
+                          activeCategory === cat
+                            ? 'border-ink bg-ink text-ivory shadow-luxe'
+                            : 'border-champagne-light bg-white text-ink-soft hover:border-champagne',
                         )}
                       >
-                        <div className="flex-1">
-                          <p className="font-medium text-ink">{s.name_th}</p>
-                          <p className="text-xs text-ink-muted">{s.name_en}</p>
-                          <p className="mt-1 flex items-center gap-1 text-xs text-ink-soft">
-                            <Clock className="h-3.5 w-3.5" /> {formatDuration(s.duration_mins)}
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          <p className="font-medium text-ink">{formatThb(Number(s.price_thb))}</p>
-                          <span
+                        {cat} ({items.length})
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {visibleCategories.map(([category, items]) => (
+                  <section key={category} className="space-y-3">
+                    <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-champagne-dark">{category}</h3>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {items.map((s) => {
+                        const on = selected.includes(s.id)
+                        return (
+                          <button
+                            type="button"
+                            key={s.id}
+                            onClick={() => toggle(s.id)}
                             className={clsx(
-                              'mt-1 inline-flex h-6 w-6 items-center justify-center rounded-full border transition',
-                              on ? 'border-champagne bg-champagne text-white' : 'border-champagne-light',
+                              'flex min-h-[88px] w-full items-center gap-3 rounded-2xl border bg-white p-4 text-left transition active:scale-[0.99]',
+                              on ? 'border-champagne ring-1 ring-champagne/40 shadow-luxe' : 'border-champagne-light/60 hover:border-champagne/60',
                             )}
                           >
-                            {on && <Check className="h-4 w-4" />}
-                          </span>
-                        </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="font-medium leading-snug text-ink">{s.name_th}</p>
+                              <p className="mt-0.5 truncate text-xs text-ink-muted">{s.name_en}</p>
+                              <p className="mt-1.5 flex items-center gap-1 text-xs text-ink-soft">
+                                <Clock className="h-3.5 w-3.5 shrink-0" /> {formatDuration(s.duration_mins)}
+                              </p>
+                            </div>
+                            <div className="flex shrink-0 flex-col items-end gap-1.5">
+                              <p className="font-semibold text-ink">{formatThb(Number(s.price_thb))}</p>
+                              <span
+                                className={clsx(
+                                  'inline-flex h-6 w-6 items-center justify-center rounded-full border transition',
+                                  on ? 'border-champagne bg-champagne text-white' : 'border-champagne-light',
+                                )}
+                              >
+                                {on && <Check className="h-4 w-4" />}
+                              </span>
+                            </div>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </section>
+                ))}
+                {services.length === 0 && <p className="text-sm text-ink-muted">ยังไม่มีบริการที่เปิดให้จอง</p>}
+              </div>
+            )}
+
+            {/* STEP 1 — Date & time */}
+            {step === 1 && (
+              <div className="space-y-6">
+                <h2 className="font-serif text-2xl sm:text-3xl">เลือกวันและเวลา</h2>
+
+                {/* Horizontal Date Strip (min-h 44px+) */}
+                <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:px-0">
+                  {dates.map(({ date: d, closed }) => {
+                    const [, m, day] = d.split('-').map(Number)
+                    const on = d === date
+                    return (
+                      <button
+                        type="button"
+                        key={d}
+                        disabled={closed}
+                        onClick={() => setDate(d)}
+                        className={clsx(
+                          'flex min-h-[72px] w-16 shrink-0 snap-start flex-col items-center justify-center rounded-2xl border py-2 transition',
+                          on ? 'border-ink bg-ink text-ivory shadow-luxe' : 'border-champagne-light bg-white text-ink hover:border-champagne',
+                          closed && 'opacity-30',
+                        )}
+                      >
+                        <span className="text-[11px]">{TH_WEEKDAYS[weekdayOf(d)]}</span>
+                        <span className="text-lg font-semibold leading-tight">{day}</span>
+                        <span className="text-[10px] opacity-75">{TH_MONTHS[m - 1]}</span>
                       </button>
                     )
                   })}
                 </div>
-              </section>
-            ))}
-            {services.length === 0 && <p className="text-sm text-ink-muted">ยังไม่มีบริการที่เปิดให้จอง</p>}
+
+                <div>
+                  <p className="mb-3 flex items-center gap-1.5 text-sm text-ink-soft">
+                    <Calendar className="h-4 w-4 text-champagne-dark" />
+                    <span>
+                      {selectedDateLabel} · ใช้เวลา {formatDuration(totalDuration)}
+                    </span>
+                  </p>
+
+                  {slotsLoading ? (
+                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                      {Array.from({ length: 12 }).map((_, i) => (
+                        <div key={i} className="min-h-[44px] animate-pulse rounded-xl bg-champagne-light/40" />
+                      ))}
+                    </div>
+                  ) : dayClosed ? (
+                    <p className="card p-6 text-center text-sm text-ink-muted">ร้านปิดหรือไม่เปิดรับจองในวันนี้</p>
+                  ) : slots.filter((s) => s.available).length === 0 ? (
+                    <p className="card p-6 text-center text-sm text-ink-muted">ไม่มีช่วงเวลาว่างสำหรับวันนี้ กรุณาเลือกวันอื่น</p>
+                  ) : (
+                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                      {slots.map((s) => (
+                        <button
+                          type="button"
+                          key={s.start}
+                          disabled={!s.available}
+                          onClick={() => setSlot(s)}
+                          className={clsx(
+                            'min-h-[44px] rounded-xl border px-2 py-2.5 text-sm font-medium transition active:scale-[0.98]',
+                            slot?.start === s.start
+                              ? 'border-champagne bg-champagne text-white shadow-luxe'
+                              : s.available
+                                ? 'border-champagne-light bg-white text-ink hover:border-champagne'
+                                : 'border-transparent bg-cream/60 text-ink-muted/50 line-through',
+                          )}
+                        >
+                          {s.time}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* STEP 2 — Customer details */}
+            {step === 2 && (
+              <div className="space-y-4">
+                <h2 className="font-serif text-2xl sm:text-3xl">ข้อมูลติดต่อ</h2>
+                {liff.userId && (
+                  <p className="rounded-xl bg-[#06C755]/10 px-4 py-3 text-xs text-[#06893b]">
+                    เชื่อมต่อกับ LINE แล้ว — เราจะส่งยืนยันการจองทาง LINE
+                  </p>
+                )}
+                <div className="card space-y-4 p-5">
+                  <div>
+                    <label className="label" htmlFor="name">
+                      ชื่อ-นามสกุล หรือชื่อเล่น
+                    </label>
+                    <input
+                      id="name"
+                      type="text"
+                      className="input"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="ชื่อของคุณ"
+                      autoComplete="name"
+                    />
+                  </div>
+                  <div>
+                    <label className="label" htmlFor="phone">
+                      เบอร์โทรศัพท์
+                    </label>
+                    <input
+                      id="phone"
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel"
+                      className="input"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="08x-xxx-xxxx"
+                    />
+                    {phone && !phoneValid && <p className="mt-1 text-xs text-red-600">กรุณากรอกเบอร์โทรให้ถูกต้อง (9–15 หลัก)</p>}
+                  </div>
+                  <div>
+                    <label className="label" htmlFor="notes">
+                      หมายเหตุเพิ่มเติม (ถ้ามี)
+                    </label>
+                    <textarea
+                      id="notes"
+                      className="input min-h-[100px]"
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="เช่น ความยาวผม, ช่างที่ต้องการ, แพ้ผลิตภัณฑ์"
+                      maxLength={500}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* STEP 3 — Confirm */}
+            {step === 3 && slot && (
+              <div className="space-y-4">
+                <h2 className="font-serif text-2xl sm:text-3xl">ตรวจสอบและยืนยันการจอง</h2>
+                <div className="card divide-y divide-champagne-light/50">
+                  <div className="p-4 sm:p-5">
+                    <p className="text-xs text-ink-muted">วันและเวลา</p>
+                    <p className="mt-0.5 font-medium text-ink">
+                      {selectedDateLabel} · {slot.time} น.
+                    </p>
+                  </div>
+                  <div className="p-4 sm:p-5">
+                    <p className="mb-2 text-xs text-ink-muted">บริการที่เลือก</p>
+                    <ul className="space-y-2">
+                      {selectedServices.map((s) => (
+                        <li key={s.id} className="flex justify-between gap-3 text-sm">
+                          <span>
+                            {s.name_th} <span className="text-ink-muted">({s.duration_mins} นาที)</span>
+                          </span>
+                          <span className="shrink-0 font-medium">{formatThb(Number(s.price_thb))}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="p-4 sm:p-5">
+                    <p className="text-xs text-ink-muted">ข้อมูลผู้จอง</p>
+                    <p className="mt-0.5 font-medium text-ink">{name}</p>
+                    <p className="text-sm text-ink-soft">{phone}</p>
+                    {notes && <p className="mt-1 text-sm text-ink-soft">หมายเหตุ: {notes}</p>}
+                  </div>
+                  <div className="flex items-center justify-between p-4 sm:p-5">
+                    <span className="text-sm text-ink-soft">ยอดรวม · {formatDuration(totalDuration)}</span>
+                    <span className="font-serif text-2xl text-ink">{formatThb(totalPrice)}</span>
+                  </div>
+                </div>
+                <PayAtStoreBadge />
+              </div>
+            )}
           </div>
-        )}
+        </div>
 
-        {/* STEP 1 — Date & time */}
-        {step === 1 && (
-          <div className="space-y-5">
-            <h2 className="font-serif text-2xl">เลือกวันและเวลา</h2>
-            <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
-              {dates.map(({ date: d, closed }) => {
-                const [, m, day] = d.split('-').map(Number)
-                const on = d === date
-                return (
-                  <button
-                    key={d}
-                    disabled={closed}
-                    onClick={() => setDate(d)}
-                    className={clsx(
-                      'flex w-16 shrink-0 flex-col items-center rounded-2xl border py-2.5 transition',
-                      on ? 'border-ink bg-ink text-ivory' : 'border-champagne-light bg-white text-ink',
-                      closed && 'opacity-30',
-                    )}
-                  >
-                    <span className="text-[11px]">{TH_WEEKDAYS[weekdayOf(d)]}</span>
-                    <span className="text-lg font-medium leading-tight">{day}</span>
-                    <span className="text-[10px] opacity-70">{TH_MONTHS[m - 1]}</span>
-                  </button>
-                )
-              })}
-            </div>
-
-            <div>
-              <p className="mb-2 text-sm text-ink-soft">
-                {selectedDateLabel} · ใช้เวลา {formatDuration(totalDuration)}
-              </p>
-              {slotsLoading ? (
-                <div className="flex justify-center py-10 text-champagne-dark">
-                  <Loader2 className="h-6 w-6 animate-spin" />
-                </div>
-              ) : dayClosed ? (
-                <p className="card p-6 text-center text-sm text-ink-muted">ร้านปิดหรือไม่เปิดรับจองในวันนี้</p>
-              ) : slots.filter((s) => s.available).length === 0 ? (
-                <p className="card p-6 text-center text-sm text-ink-muted">ไม่มีช่วงเวลาว่างสำหรับวันนี้ กรุณาเลือกวันอื่น</p>
-              ) : (
-                <div className="grid grid-cols-4 gap-2">
-                  {slots.map((s) => (
-                    <button
-                      key={s.start}
-                      disabled={!s.available}
-                      onClick={() => setSlot(s)}
-                      className={clsx(
-                        'rounded-xl border py-2.5 text-sm transition',
-                        slot?.start === s.start
-                          ? 'border-champagne bg-champagne text-white shadow-luxe'
-                          : s.available
-                            ? 'border-champagne-light bg-white text-ink hover:border-champagne'
-                            : 'border-transparent bg-cream/60 text-ink-muted/50 line-through',
-                      )}
-                    >
-                      {s.time}
-                    </button>
-                  ))}
-                </div>
+        {/* RIGHT COLUMN — Desktop Sticky Order Summary Card (>= 1024px) */}
+        <aside className="hidden lg:col-span-4 lg:block">
+          <div className="card sticky top-6 space-y-5 p-6">
+            <div className="flex items-center justify-between">
+              <h3 className="flex items-center gap-2 font-serif text-xl text-ink">
+                <Sparkles className="h-4 w-4 text-champagne-dark" /> สรุปรายการจอง
+              </h3>
+              {source !== 'web' && (
+                <span className="rounded-full bg-cream px-2.5 py-0.5 text-[11px] font-medium text-ink-soft">
+                  {SOURCE_LABEL[source]}
+                </span>
               )}
             </div>
-          </div>
-        )}
 
-        {/* STEP 2 — Customer details */}
-        {step === 2 && (
-          <div className="space-y-4">
-            <h2 className="font-serif text-2xl">ข้อมูลติดต่อ</h2>
-            {liff.userId && (
-              <p className="rounded-xl bg-[#06C755]/10 px-4 py-2 text-xs text-[#06893b]">เชื่อมต่อกับ LINE แล้ว — เราจะส่งยืนยันการจองทาง LINE</p>
+            {selectedServices.length === 0 ? (
+              <p className="rounded-xl bg-cream/60 p-4 text-center text-sm text-ink-muted">ยังไม่ได้เลือกบริการ</p>
+            ) : (
+              <ul className="max-h-60 space-y-2.5 overflow-y-auto pr-1">
+                {selectedServices.map((s) => (
+                  <li key={s.id} className="flex items-start justify-between gap-2 text-sm">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium leading-snug text-ink">{s.name_th}</p>
+                      <p className="text-xs text-ink-muted">{formatDuration(s.duration_mins)}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span className="font-medium">{formatThb(Number(s.price_thb))}</span>
+                      {step === 0 && (
+                        <button
+                          type="button"
+                          onClick={() => toggle(s.id)}
+                          aria-label={`ลบ ${s.name_th}`}
+                          className="rounded-full p-1 text-ink-muted hover:bg-cream hover:text-ink"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
             )}
-            <div>
-              <label className="label" htmlFor="name">ชื่อ</label>
-              <input id="name" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="ชื่อของคุณ" autoComplete="name" />
-            </div>
-            <div>
-              <label className="label" htmlFor="phone">เบอร์โทรศัพท์</label>
-              <input
-                id="phone"
-                className="input"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="08x-xxx-xxxx"
-                inputMode="tel"
-                autoComplete="tel"
-              />
-              {phone && !phoneValid && <p className="mt-1 text-xs text-red-600">กรุณากรอกเบอร์โทรให้ถูกต้อง</p>}
-            </div>
-            <div>
-              <label className="label" htmlFor="notes">หมายเหตุ (ถ้ามี)</label>
-              <textarea
-                id="notes"
-                className="input min-h-[90px]"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="เช่น ความยาวผม, ช่างที่ต้องการ, แพ้ผลิตภัณฑ์"
-                maxLength={500}
-              />
-            </div>
-          </div>
-        )}
 
-        {/* STEP 3 — Confirm */}
-        {step === 3 && slot && (
-          <div className="space-y-4">
-            <h2 className="font-serif text-2xl">ยืนยันการจอง</h2>
-            <div className="card divide-y divide-champagne-light/50">
-              <div className="p-4">
-                <p className="text-xs text-ink-muted">วันและเวลา</p>
-                <p className="font-medium">{selectedDateLabel} · {slot.time} น.</p>
+            {date && slot && (
+              <div className="rounded-xl bg-cream/70 px-3.5 py-2.5 text-sm">
+                <p className="text-xs text-ink-muted">วันและเวลาที่เลือก</p>
+                <p className="font-medium text-ink">
+                  {selectedDateLabel} · {slot.time} น.
+                </p>
               </div>
-              <div className="p-4">
-                <p className="mb-2 text-xs text-ink-muted">บริการ</p>
-                <ul className="space-y-1.5">
-                  {selectedServices.map((s) => (
-                    <li key={s.id} className="flex justify-between text-sm">
-                      <span>
-                        {s.name_th} <span className="text-ink-muted">({s.duration_mins} นาที)</span>
-                      </span>
-                      <span>{formatThb(Number(s.price_thb))}</span>
-                    </li>
-                  ))}
-                </ul>
+            )}
+
+            <div className="border-t border-champagne-light/60 pt-4">
+              <div className="flex items-baseline justify-between">
+                <span className="text-sm text-ink-soft">ระยะเวลารวม</span>
+                <span className="text-sm font-medium text-ink">{formatDuration(totalDuration || 0)}</span>
               </div>
-              <div className="p-4">
-                <p className="text-xs text-ink-muted">ผู้จอง</p>
-                <p className="font-medium">{name}</p>
-                <p className="text-sm text-ink-soft">{phone}</p>
-                {notes && <p className="mt-1 text-sm text-ink-soft">หมายเหตุ: {notes}</p>}
-              </div>
-              <div className="flex items-center justify-between p-4">
-                <span className="text-sm text-ink-soft">ยอดรวม · {formatDuration(totalDuration)}</span>
+              <div className="mt-1.5 flex items-baseline justify-between">
+                <span className="text-sm text-ink-soft">ยอดรวมทั้งหมด</span>
                 <span className="font-serif text-2xl text-ink">{formatThb(totalPrice)}</span>
               </div>
+              <p className="mt-2 text-xs text-champagne-dark">ชำระเงินที่หน้าร้านตามยอดที่จอง (Pay at Store)</p>
             </div>
-            <PayAtStoreBadge />
+
+            {step < 3 ? (
+              <button type="button" onClick={next} disabled={!canNext} className="btn-primary w-full">
+                ถัดไป
+              </button>
+            ) : (
+              <button type="button" onClick={submit} disabled={submitting} className="btn-primary w-full">
+                {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'ยืนยันการจอง'}
+              </button>
+            )}
           </div>
-        )}
+        </aside>
       </div>
 
-      {/* Sticky summary bar */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-champagne-light/60 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-lg items-center gap-4 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <div className="flex-1">
-            <p className="text-xs text-ink-muted">
+      {/* MOBILE & TABLET STICKY BOTTOM SUMMARY BAR (< 1024px) */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-champagne-light/70 bg-white/95 backdrop-blur lg:hidden">
+        <div className="mx-auto flex max-w-3xl items-center gap-4 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs text-ink-muted">
               {selected.length} บริการ · {formatDuration(totalDuration || 0)}
             </p>
             <p className="font-serif text-xl text-ink">{formatThb(totalPrice)}</p>
           </div>
           {step < 3 ? (
-            <button onClick={next} disabled={!canNext} className="btn-primary min-w-[140px]">
+            <button type="button" onClick={next} disabled={!canNext} className="btn-primary min-w-[140px]">
               ถัดไป
             </button>
           ) : (
-            <button onClick={submit} disabled={submitting} className="btn-primary min-w-[140px]">
+            <button type="button" onClick={submit} disabled={submitting} className="btn-primary min-w-[140px]">
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'ยืนยันการจอง'}
             </button>
           )}

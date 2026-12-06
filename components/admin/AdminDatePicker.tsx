@@ -8,7 +8,7 @@ export function AdminDatePicker({ date }: { date: string }) {
       type="date"
       value={date}
       onChange={(e) => e.target.value && router.push(`/admin?date=${e.target.value}`)}
-      className="input py-2 text-sm"
+      className="input w-auto py-2"
     />
   )
 }

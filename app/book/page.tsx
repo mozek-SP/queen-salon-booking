@@ -29,7 +29,7 @@ export default async function BookPage() {
 
   if (errMsg || !settings) {
     return (
-      <main className="mx-auto max-w-lg px-5">
+      <main className="mx-auto min-h-[100dvh] max-w-lg px-4">
         <BrandHeader compact />
         <div className="card p-6 text-center text-sm text-ink-soft">
           ระบบจองขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้ง
@@ -40,7 +40,7 @@ export default async function BookPage() {
   }
 
   return (
-    <main className="mx-auto max-w-lg">
+    <main className="mx-auto min-h-[100dvh] max-w-6xl px-4 lg:px-6">
       <BrandHeader compact />
       <Suspense>
         <BookingWizard services={services ?? []} settings={settings} />

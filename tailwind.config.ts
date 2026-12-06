@@ -12,8 +12,8 @@ const config: Config = {
         rose: { soft: '#F3E3E0' },
       },
       fontFamily: {
-        serif: ['"Playfair Display"', '"Noto Serif Thai"', 'serif'],
-        sans: ['Prompt', 'system-ui', 'sans-serif'],
+        serif: ['var(--font-playfair)', 'Georgia', 'serif'],
+        sans: ['var(--font-prompt)', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
         luxe: '0 10px 30px -12px rgba(31, 26, 23, 0.18)',
